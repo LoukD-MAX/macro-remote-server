@@ -13,7 +13,8 @@ app = Flask(__name__)
 # { code: { 'commands': [...], 'status': {...}, 'last_seen': time } }
 _sessions = {}
 _lock = threading.Lock()
-SESSION_TIMEOUT = 120  # seconds — αν το PC δεν κάνει poll, session λήγει
+SESSION_TIMEOUT = 300  # seconds — αν το PC δεν κάνει poll, session λήγει
+ONLINE_THRESHOLD = 30  # seconds — PC θεωρείται online αν έστειλε μήνυμα τα τελευταία 30 δευτ.
 
 def _new_code():
     """Δημιουργεί μοναδικό 6-ψήφιο κωδικό π.χ. XK7-29F"""
@@ -88,7 +89,7 @@ def mobile_status(code):
         s = _sessions.get(code)
         if not s:
             return jsonify({'error': 'invalid_code', 'online': False}), 404
-        online = (time.time() - s['last_seen']) < SESSION_TIMEOUT
+        online = (time.time() - s["last_seen"]) < ONLINE_THRESHOLD
         return jsonify({**s['status'], 'online': online})
 
 @app.route('/mobile/cmd/<code>/<action>', methods=['POST'])
@@ -101,7 +102,7 @@ def mobile_cmd(code, action):
         s = _sessions.get(code)
         if not s:
             return jsonify({'error': 'invalid_code'}), 404
-        online = (time.time() - s['last_seen']) < SESSION_TIMEOUT
+        online = (time.time() - s["last_seen"]) < ONLINE_THRESHOLD
         if not online:
             return jsonify({'error': 'pc_offline'}), 503
         data = request.json or {}
